@@ -55,7 +55,7 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Falta uma impressão enviada p
 - Imagem da impressora na janela de impressão: mostrava uma X1C para impressoras sem imagem própria.
 
 - Esconder "Insertion update" e "Update on startup" nas configurações, que não servem para a CFS.
-- Mostrar no app os erros da impressora, como o `key843`, com o motivo da pausa.
+- Mostrar no app os avisos da tela da K1C: eles vêm pela porta 9999 no campo `err` (`{"errcode":500,"key":2069}`), não pelo console do Moonraker. O texto de cada código não está nos arquivos do Creality Print instalado.
 - Editar pelo lápis o material de um slot sem RFID: ver antes se a K1C aceita o comando.
 - Conferir se "Auto Bed Leveling" tem efeito no início por `multiColorPrint`.
 - Mostrar a umidade da CFS, hoje oculta.
