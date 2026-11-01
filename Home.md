@@ -35,7 +35,7 @@ Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que
 
 ## Próxima versão: v0.4.0
 
-Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/feat/cfs-color-map-auto-refill), sobre a `release/k1c-cfs`. Ainda não tem release. Um commit por melhoria, prontos para virar PRs separados. Os 87 casos de teste de CFS, Creality e Moonraker e o clang-tidy passaram, só em macOS arm64.
+Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/feat/cfs-color-map-auto-refill), sobre a `release/k1c-cfs`. Ainda não tem release. Um commit por melhoria, prontos para virar PRs separados. Os 96 casos de teste de CFS, Creality e Moonraker passaram, só em macOS arm64. O clang-tidy passou no estado final.
 
 **Seleção de cores na janela da Bambu** (`c86729264b`). Funciona: com "Use printer agents" ligado, o mapa agora chega à impressora por `colorMatch` e `multiColorPrint`. Uma impressão real com o filamento 1 no A3 e o filamento 2 no A1 usou A3, A1 e A3. Se o mapa aponta para um slot que a CFS não informa mais, a impressão falha em vez de sair na cor errada. Sem mapa para a CFS, ou com o suporte externo, o início continua por `SDCARD_PRINT_FILE`. Não testado em K2.
 
@@ -43,16 +43,23 @@ Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSli
 
 Troca real testada em 2026-11-01, com dois carretéis de RFID idêntico e o filamento do A1 cortado perto da bobina. A CFS marcou `filament_useup` na hora e a impressão seguiu com a sobra do tubo por cerca de 10 minutos. Ao chegar ao sensor do cabeçote, a impressora pausou, o firmware registrou `material_auto_refill: BOX_MODIFY_TN T1A -> T1B`, carregou o A2 e retomou sozinho em cerca de 2 min 20 s. Esse teste foi iniciado pelos mesmos comandos do app, direto na porta 9999, porque a janela de envio estava bloqueada para a automação.
 
-A janela "Auto Refill" mostra o grupo de A1 e A2. Falta uma impressão enviada pelo botão Send do app com o Auto Refill ligado. Um `key843` "rfid is error, get rfid: busy" fica guardado e pausa o início da impressão seguinte; `BOX_INFO_REFRESH` no slot resolveu.
+A janela "Auto Refill" mostra o grupo de A1 e A2. Uma impressão pelo botão Send, com o Auto Refill ligado, usou A3, A1 e A3 e terminou certa. Um `key843` "rfid is error, get rfid: busy" fica guardado e pausa o início da impressão seguinte; `BOX_INFO_REFRESH` no slot resolveu.
 
-**Slot sem material** (`c2d6bcfa6c`). A porta 9999 deixa em branco uma bobina com tag de terceiros, mas o `same_material` do objeto `box` a informa. O slot A4 agora aparece como PETG-CF. Tipos terminados em `-CF` ou `-GF` ficam inteiros, o que também vale para K2, não testada. Falta escolher o perfil: sem marca nem nome, nenhum preset combina, e sincronizar pelo painel lateral pode não escolher "Generic PETG-CF". Imprimir nesse slot ainda não foi testado, e ele fica sem nível.
+**Slot sem material** (`c2d6bcfa6c`, `fa6d250c02`). Quando a porta 9999 deixa o slot em branco, o app lê o `same_material` do objeto `box` e o nome na biblioteca da K1C. Isso só foi testado nos testes automáticos, porque o A4 passou a ser lido normalmente: ele estava em branco porque a tag não tinha sido lida. Depois de gravar uma tag, rode o refresh do slot. Tipos terminados em `-CF` ou `-GF` ficam inteiros, o que também vale para K2, não testada.
+
+**Lápis** (`3502663a7e`, `13280baa4c`, `184f8a86be`, `6491d273e1`). Vem do [#16628](https://github.com/OrcaSlicer/OrcaSlicer/pull/16628), de opoeta, liberado para a família K1. Grava com `modifyMaterial` e relê o slot. Com tag RFID lida, a K1C ignora a edição. O Reset relê a tag, porque a K1C não limpa o registro de verdade. Para o app escolher sozinho o perfil do A4, ative "Hyper PETG-CF @K1C" na lista de filamentos.
+
+**Configurações da CFS** (`3c87bf4988`). "Insertion update" é `cAutoFeed`, "Update on startup" é `cSelfTest` e o backup é `autoRefill`, todos em `boxConfig`. O texto das opções ainda cita bobinas Bambu.
+
+**Erros da impressora** (`f1c5313a59`). As linhas `!!` do console aparecem no painel de progresso, exceto o `key61` do `SET_HOTEND_FAN`. O botão Clear apaga.
+
+**Imagem da impressora** (`8158771635`). A janela de impressão usa a capa do perfil do fabricante, em vez da X1C.
 
 **Troca entre cores de PLA.** Fora por enquanto, por decisão do projeto. O firmware agrupa por código de material e cor. Os caminhos são a mesma cor nas tags ou um macro na impressora com `BOX_MODIFY_TN`, que ainda precisa de teste manual.
 
 ## Ideias menores
 
 - Busca automática de impressoras na rede: não funciona bem com a K1C, e provavelmente com toda a família K1, embora funcione no Creality Print. Em investigação.
-- Imagem da impressora na janela de impressão: mostrava uma X1C para impressoras sem imagem própria.
 
 - Esconder "Insertion update" e "Update on startup" nas configurações, que não servem para a CFS.
 - Mostrar no app os avisos da tela da K1C: eles vêm pela porta 9999 no campo `err` (`{"errcode":500,"key":2069}`), não pelo console do Moonraker. O texto de cada código não está nos arquivos do Creality Print instalado.
