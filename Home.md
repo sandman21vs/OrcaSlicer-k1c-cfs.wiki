@@ -23,7 +23,13 @@ Commits da `release/k1c-cfs`, do menor para o maior. Espere os PRs abertos serem
 | Storage no Device | `c2e9410551`, `398dc2c4a2`, `340d716ea9` | O maior; o crash do `Tabbook` só aparece com esse painel |
 | Seleção de cores na janela da Bambu | `c86729264b` | Na branch da v0.4 |
 | Auto Refill | `43ba5c917b` | Na branch da v0.4; troca real testada na K1C |
-| Slot sem material | `c2d6bcfa6c` | Na branch da v0.4; falta escolher o perfil |
+| Slot sem material | `c2d6bcfa6c`, `fa6d250c02` | Na branch da v0.4 |
+| Textos das configurações da CFS | `88f55baaed` | Na branch da v0.4; adiciona textos à interface |
+| Perfil do slot que não está ativado | `9edff51964` | Na branch da v0.4 |
+| Moonraker na porta 7125 | `8054f43ef4` | Na branch da v0.4 |
+| Umidade e temperatura da CFS | `e359f570c7` | Na branch da v0.4 |
+| Avisos da tela da K1C | `2b0c84605d` | Na branch da v0.4; ainda sem aviso real testado |
+| Busca na rede no Device | `132173e634` | Na branch da v0.4; depende do `8054f43ef4` |
 
 Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que mudou. O `CONTRIBUTING.md` tem regras para PRs feitos com IA: leia antes.
 
@@ -35,7 +41,7 @@ Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que
 
 ## Próxima versão: v0.4.0
 
-Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/feat/cfs-color-map-auto-refill), sobre a `release/k1c-cfs`. Ainda não tem release. Um commit por melhoria, prontos para virar PRs separados. Os 96 casos de teste de CFS, Creality e Moonraker passaram, só em macOS arm64. O clang-tidy passou no estado final.
+Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/feat/cfs-color-map-auto-refill), sobre a `release/k1c-cfs`. Ainda não tem release. Um commit por melhoria, prontos para virar PRs separados. O commit `132173e634` compilou em macOS arm64, Linux e Windows. Os 68 casos de CFS e Creality passaram em macOS arm64 e no Linux. No Windows, o app só foi compilado: não abri nem rodei os testes. O clang-tidy passou no estado final.
 
 **Seleção de cores na janela da Bambu** (`c86729264b`). Funciona: com "Use printer agents" ligado, o mapa agora chega à impressora por `colorMatch` e `multiColorPrint`. Uma impressão real com o filamento 1 no A3 e o filamento 2 no A1 usou A3, A1 e A3. Se o mapa aponta para um slot que a CFS não informa mais, a impressão falha em vez de sair na cor errada. Sem mapa para a CFS, ou com o suporte externo, o início continua por `SDCARD_PRINT_FILE`. Não testado em K2.
 
@@ -47,25 +53,31 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Uma impressão pelo botão Sen
 
 **Slot sem material** (`c2d6bcfa6c`, `fa6d250c02`). Quando a porta 9999 deixa o slot em branco, o app lê o `same_material` do objeto `box` e o nome na biblioteca da K1C. Isso só foi testado nos testes automáticos, porque o A4 passou a ser lido normalmente: ele estava em branco porque a tag não tinha sido lida. Depois de gravar uma tag, rode o refresh do slot. Tipos terminados em `-CF` ou `-GF` ficam inteiros, o que também vale para K2, não testada.
 
-**Lápis** (`3502663a7e`, `13280baa4c`, `184f8a86be`, `6491d273e1`). Vem do [#16628](https://github.com/OrcaSlicer/OrcaSlicer/pull/16628), de opoeta, liberado para a família K1. Grava com `modifyMaterial` e relê o slot. Com tag RFID lida, a K1C ignora a edição. O Reset relê a tag, porque a K1C não limpa o registro de verdade. Para o app escolher sozinho o perfil do A4, ative "Hyper PETG-CF @K1C" na lista de filamentos.
+**Lápis** (`3502663a7e`, `13280baa4c`, `184f8a86be`, `6491d273e1`). Vem do [#16628](https://github.com/OrcaSlicer/OrcaSlicer/pull/16628), de opoeta, liberado para a família K1. Grava com `modifyMaterial` e relê o slot. Com tag RFID lida, a K1C ignora a edição. O Reset relê a tag, porque a K1C não limpa o registro de verdade.
 
-**Configurações da CFS** (`3c87bf4988`). "Insertion update" é `cAutoFeed`, "Update on startup" é `cSelfTest` e o backup é `autoRefill`, todos em `boxConfig`. O texto das opções ainda cita bobinas Bambu.
+**Configurações da CFS** (`3c87bf4988`). "Insertion update" é `cAutoFeed`, "Update on startup" é `cSelfTest` e o backup é `autoRefill`, todos em `boxConfig`. Os textos que citavam bobinas Bambu Lab mudam em impressoras de outras marcas (`88f55baaed`).
 
 **Erros da impressora** (`f1c5313a59`). As linhas `!!` do console aparecem no painel de progresso, exceto o `key61` do `SET_HOTEND_FAN`. O botão Clear apaga.
 
 **Imagem da impressora** (`8158771635`). A janela de impressão usa a capa do perfil do fabricante, em vez da X1C.
 
+**Perfil do slot** (`9edff51964`). Quando nenhum perfil ativado combina com a bobina, o app usa um perfil de sistema que não está ativado. O A4 vira Hyper PETG-CF ao sincronizar, sem ativar nada. Um perfil ativado do mesmo tipo continua tendo prioridade.
+
+**Moonraker na porta 7125** (`8054f43ef4`). A porta 80 da K1C é o servidor web da Creality, sem Moonraker. Sem porta no endereço, o app tenta a 7125. Com `:7125` no endereço, a API da Creality continua indo à porta 80.
+
+**Umidade e temperatura** (`e359f570c7`). Vêm por caixa em `boxsInfo`, na porta 9999: 29% e 26 °C no teste. Só o nível aciona uma nova leitura, então a porcentagem pode ficar alguns pontos atrás. A janela de detalhes ainda mostra "Idle" e "Left Time", que não servem para a CFS.
+
+**Avisos da tela** (`2b0c84605d`). Moonraker não os recebe. Eles vêm no campo `err` do relatório que a porta 9999 envia ao conectar (`{"errcode":500,"key":2069}`). Uma thread consulta a cada 20 s, só na família K1, e o app mostra o número, porque o texto de cada código não está nos arquivos do Creality Print. Uma [tabela de erros da K1](https://support.dremc.com.au/support/solutions/articles/51000488100-k1-error-code) associa o 2069 a `M107 P3` no G-code, mas os quatro arquivos mais recentes da impressora não têm esse comando. Consulta testada; nenhum aviso real apareceu desde então.
+
+**Busca na rede** (`132173e634`). Com "Use printer agents" ligado, a lista do Device nunca recebia a busca, que só existia na janela de impressora física. Agora o agente faz uma busca mDNS curta a cada minuto e adiciona em "My Device" o que encontrar, com o nome `K1C-5E67`. Um clique conecta, sem digitar IP. Testado no Linux com a K1C e sem nenhuma impressora salva. Uma impressora encontrada fica salva na lista mesmo sem ser usada. Não testado em K2.
+
 **Troca entre cores de PLA.** Fora por enquanto, por decisão do projeto. O firmware agrupa por código de material e cor. Os caminhos são a mesma cor nas tags ou um macro na impressora com `BOX_MODIFY_TN`, que ainda precisa de teste manual.
 
 ## Ideias menores
 
-- Busca automática de impressoras na rede: não funciona bem com a K1C, e provavelmente com toda a família K1, embora funcione no Creality Print. Em investigação.
-
-- Esconder "Insertion update" e "Update on startup" nas configurações, que não servem para a CFS.
-- Mostrar no app os avisos da tela da K1C: eles vêm pela porta 9999 no campo `err` (`{"errcode":500,"key":2069}`), não pelo console do Moonraker. O texto de cada código não está nos arquivos do Creality Print instalado.
-- Editar pelo lápis o material de um slot sem RFID: ver antes se a K1C aceita o comando.
+- Texto dos avisos da tela: hoje o app só mostra o número.
+- Tirar "Idle" e "Left Time" da janela de umidade quando a caixa não seca filamento.
 - Conferir se "Auto Bed Leveling" tem efeito no início por `multiColorPrint`.
-- Mostrar a umidade da CFS, hoje oculta.
 - Catálogo de materiais: branch `feat/cfs-material-catalogue`, de junho. Comparar antes com o [#15137](https://github.com/OrcaSlicer/OrcaSlicer/pull/15137).
 - Retração de 5 mm na troca: só com teste de impressão que comprove.
 - Rodar `scripts/run_clang_tidy.sh` na `release/k1c-cfs`, que ainda não passou por ele.
@@ -87,8 +99,11 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Uma impressão pelo botão Sen
 
 Servidor 1: Ryzen 8845HS, 8 núcleos e 16 threads, 32 GB. Resultados em `out/`, progresso em `status`.
 
+- **Testar telas no servidor:** `builder/gui-test/start.sh` abre o último AppImage em Docker com tela virtual Xvfb, sem mexer na sessão gráfica do servidor. Use `docker exec orca-gui xdotool ...` para clicar e `import -window root /shots/x.png` para capturar. `build-wip.sh` e `rebuild-wip.sh` compilam uma branch mais um patch ainda sem commit. Depois rode `git checkout -- .`, porque o `build.sh` precisa da árvore limpa.
+- **clang-tidy nesta branch:** use `scripts/run_clang_tidy.sh -B build/tidy`. Sem o `-B`, o `-y` pode recompilar todas as dependências no worktree.
 - **Tempos medidos:** Linux 36 min do zero. Windows 42 min do zero. Mudanças pequenas devem levar bem menos.
 - **Linux:** usa `build_linux.sh -g` por um wrapper que limita 12 threads e 20 GB. Compila em Ubuntu 24.04, igual ao CI. Os testes exigem `LC_ALL=C.UTF-8`.
+- **Windows, passo `sync`:** o `pack` apaga os JSON de perfis da cópia na VM, então o `job.cmd` usa `git checkout -f` e limpa `resources/profiles`. Sem isso, o build seguinte falha com "No vendor cache files were generated".
 - **Windows:** `dockurr/windows` em KVM, Windows Server 2025 de avaliação, 16 GB e 8 jobs. Só liga durante o build. O fuso da VM precisa ser UTC, e as dependências ficam dentro do checkout.
 - **Licença do Windows:** a avaliação expira, e publicar builds exige uma licença válida. No `v0.3.0`, o Windows publicado veio do GitHub.
 - **macOS local:** o `wx-config` usa o SDK do Xcode e o padrão é o dos Command Line Tools. Configure com `-DCMAKE_OSX_SYSROOT=<SDK do Xcode>`. Rode o binário direto pelo terminal, porque `open` pode parar no pedido de acesso a Documentos.

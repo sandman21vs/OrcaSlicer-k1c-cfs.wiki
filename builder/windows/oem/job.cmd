@@ -7,7 +7,9 @@ goto :%1
 
 :sync
 git fetch --depth 1 origin +refs/heads/%2:refs/remotes/origin/%2 || exit /b 1
-git checkout -q --detach origin/%2 || exit /b 1
+rem -f brings back the preset JSONs the pack step of the last build pruned from this checkout
+git checkout -q -f --detach origin/%2 || exit /b 1
+git clean -fdq resources\profiles || exit /b 1
 git rev-parse --short HEAD
 exit /b 0
 
