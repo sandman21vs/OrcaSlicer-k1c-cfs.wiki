@@ -51,6 +51,9 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Falta uma impressão enviada p
 
 ## Ideias menores
 
+- Busca automática de impressoras na rede: não funciona bem com a K1C, e provavelmente com toda a família K1, embora funcione no Creality Print. Em investigação.
+- Imagem da impressora na janela de impressão: mostrava uma X1C para impressoras sem imagem própria.
+
 - Esconder "Insertion update" e "Update on startup" nas configurações, que não servem para a CFS.
 - Mostrar no app os erros da impressora, como o `key843`, com o motivo da pausa.
 - Editar pelo lápis o material de um slot sem RFID: ver antes se a K1C aceita o comando.
