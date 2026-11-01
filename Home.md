@@ -5,7 +5,7 @@ Notas do fork. Esta Wiki é um repositório separado do código, então nada daq
 ## Onde está cada coisa
 
 - **Tudo junto:** branch [`release/k1c-cfs`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/release/k1c-cfs). Cada commit é uma melhoria, pronta para virar PR.
-- **Releases:** [página de releases](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/releases). O mais recente é o `v0.3.0-k1c-cfs`.
+- **Releases:** [página de releases](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/releases). O mais recente é o [`v0.4.0-k1c-cfs`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/releases/tag/v0.4.0-k1c-cfs).
 - **PRs abertos no Orca:** [#17088](https://github.com/OrcaSlicer/OrcaSlicer/pull/17088) (Load, Unload e refresh) e [#17109](https://github.com/OrcaSlicer/OrcaSlicer/pull/17109) (layout completo e níveis).
 - **Plano antigo:** [#14417](https://github.com/OrcaSlicer/OrcaSlicer/pull/14417), fechado. O mantenedor pediu PRs pequenos, de um assunto só, sobre o `main` atual.
 
@@ -39,9 +39,9 @@ Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que
 - Modelo `Creality K1C CFS` e troca de ordem do `T` no G-code inicial: o perfil padrão `Creality K1C 0.4 nozzle` imprimiu duas cores certo, mas nesta impressora o `START_PRINT` tem macro própria.
 - Repetir conexão, leitura do objeto `box`, armazenamento e envio de G-code: já estão no `main`.
 
-## Próxima versão: v0.4.0
+## Versão atual: v0.4.0
 
-Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/feat/cfs-color-map-auto-refill), sobre a `release/k1c-cfs`. Ainda não tem release. Um commit por melhoria, prontos para virar PRs separados. O commit `132173e634` compilou em macOS arm64, Linux e Windows. Os 68 casos de CFS e Creality passaram em macOS arm64 e no Linux. No Windows, o app só foi compilado: não abri nem rodei os testes. O clang-tidy passou no estado final.
+Publicada em 2026-11-01 como prerelease, da branch `release/k1c-cfs`, no commit `132173e634`. Um commit por melhoria, prontos para virar PRs separados. O commit `132173e634` compilou em macOS arm64, Linux e Windows. Os 68 casos de CFS e Creality passaram em macOS arm64 e no Linux. Os testes automáticos passaram no GitHub Actions em Linux e Windows, mas o app do Windows ainda não foi aberto em um PC. O clang-tidy passou no estado final.
 
 **Seleção de cores na janela da Bambu** (`c86729264b`). Funciona: com "Use printer agents" ligado, o mapa agora chega à impressora por `colorMatch` e `multiColorPrint`. Uma impressão real com o filamento 1 no A3 e o filamento 2 no A1 usou A3, A1 e A3. Se o mapa aponta para um slot que a CFS não informa mais, a impressão falha em vez de sair na cor errada. Sem mapa para a CFS, ou com o suporte externo, o início continua por `SDCARD_PRINT_FILE`. Não testado em K2.
 
@@ -96,6 +96,8 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Uma impressão pelo botão Sen
 | Linux | Servidor 1 | `~/orca-builder/build.sh [branch]`, depois `~/orca-builder/test.sh` |
 | Windows | Servidor 1 | `~/orca-builder/windows/build.sh [branch]` |
 | macOS | MacBook ou GitHub Actions | Push em `release/*` compila todas as plataformas |
+
+**macOS na v0.4:** o GitHub não entregou máquina para o Intel (`not acquired by Runner`), o que pulou o instalador universal e os testes de macOS. O app ARM saiu do artefato `OrcaSlicer_Mac_bundle_arm64_<commit>`, e o DMG foi montado no Mac com `scripts/create_dmg.sh`. Esse app roda desde o macOS 11, enquanto um build local depende do alvo das dependências locais (12.0). Para tentar o Intel de novo: `gh run rerun 41341326984 --failed`.
 
 Servidor 1: Ryzen 8845HS, 8 núcleos e 16 threads, 32 GB. Resultados em `out/`, progresso em `status`.
 
