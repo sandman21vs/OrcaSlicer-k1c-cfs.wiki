@@ -21,6 +21,8 @@ Commits da `release/k1c-cfs`, do menor para o maior. Espere os PRs abertos serem
 | Seguir mudanças de slot feitas fora do app | `98be7cf13f` | Depende do #17088 |
 | Câmera no Device | `6957412e51` | Inclui refresh genérico de Moonraker |
 | Storage no Device | `c2e9410551`, `398dc2c4a2`, `340d716ea9` | O maior; o crash do `Tabbook` só aparece com esse painel |
+| Seleção de cores na janela da Bambu | `c86729264b` | Na branch da v0.4 |
+| Auto Refill | `43ba5c917b` | Na branch da v0.4; testar antes a troca ao acabar a bobina |
 
 Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que mudou. O `CONTRIBUTING.md` tem regras para PRs feitos com IA: leia antes.
 
@@ -32,11 +34,11 @@ Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que
 
 ## Próxima versão: v0.4.0
 
-Branch separada com as duas coisas abaixo.
+Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSlicer-k1c-cfs/tree/feat/cfs-color-map-auto-refill), sobre a `release/k1c-cfs`. Ainda não tem release. Um commit por melhoria, prontos para virar PRs separados. Os 83 casos de teste de CFS, Creality e Moonraker e o clang-tidy passaram, só em macOS arm64.
 
-**Seleção de cores na janela da Bambu.** Com "Use printer agents" ligado, `CrealityPrintAgent` não sobrescreve `print_uploaded_file`, então `params.ams_mapping` é ignorado. Só a Qidi usa isso hoje. Reaproveitar `CrealityPrint::start_print_commands` (`colorMatch` e `multiColorPrint`). Precisa de um teste real em duas cores.
+**Seleção de cores na janela da Bambu** (`c86729264b`). Funciona: com "Use printer agents" ligado, o mapa agora chega à impressora por `colorMatch` e `multiColorPrint`. Uma impressão real com o filamento 1 no A3 e o filamento 2 no A1 usou A3, A1 e A3. Se o mapa aponta para um slot que a CFS não informa mais, a impressão falha em vez de sair na cor errada. Sem mapa para a CFS, ou com o suporte externo, o início continua por `SDCARD_PRINT_FILE`. Não testado em K2.
 
-**Auto Refill.** A K1C já tem isso ligado (`boxConfig.autoRefill` na porta 9999, `auto_refill`, `same_material` e `filament_useup` no objeto `box`). O app tem a interface, mas `is_support_filament_backup` fica falso em agentes Moonraker. A escrita em `boxConfig` nunca foi testada. O `same_material` agrupa por código de material e cor. Teste com dois carretéis de RFID idêntico e pouco filamento.
+**Auto Refill** (`43ba5c917b`). O app mostra o estado e os grupos, e liga e desliga pela porta 9999 com `{"method":"set","params":{"boxConfig":{"autoRefill":0}}}`. O firmware mantém os outros campos. Testado na K1C. Falta o principal: a troca ao acabar uma bobina, com dois carretéis de RFID idêntico e pouco filamento. Sem bobinas iguais, a janela não mostra grupos. Fica só na família K1.
 
 ## Ideias menores
 
