@@ -1,0 +1,30 @@
+# Windows build machine: a KVM virtual machine inside a container. Started only for builds (windows.sh).
+# Ports stay on 127.0.0.1, so the VM is reached only from this server.
+services:
+  windows:
+    image: dockurr/windows:6.06
+    container_name: orca-windows
+    environment:
+      VERSION: "2025"
+      RAM_SIZE: "16G"
+      RAM_CHECK: "N"
+      CPU_CORES: "12"
+      DISK_SIZE: "150G"
+      USERNAME: "builder"
+      PASSWORD: "${WIN_PASSWORD}"
+      LANGUAGE: "English"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - 127.0.0.1:8006:8006
+      - 127.0.0.1:2223:22
+    volumes:
+      - ./storage:/storage
+      - ./oem:/oem
+    cpu_shares: 128
+    mem_limit: 18g
+    restart: "no"
+    stop_grace_period: 2m

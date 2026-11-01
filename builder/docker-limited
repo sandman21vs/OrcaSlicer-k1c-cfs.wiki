@@ -1,0 +1,8 @@
+#!/bin/bash
+# build_linux.sh -g has no option for docker run flags, so it calls this instead of docker.
+# Low CPU weight keeps the server's services first; the memory limit ends only the build if it overruns.
+if [[ "$1" == "run" ]]; then
+    shift
+    exec docker run --name orca-build --cpus=12 --cpu-shares=128 --memory=20g --memory-swap=20g --pids-limit=8192 "$@"
+fi
+exec docker "$@"

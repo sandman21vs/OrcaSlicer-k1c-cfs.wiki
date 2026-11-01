@@ -1,0 +1,291 @@
+diff --git a/src/slic3r/GUI/Plater.cpp b/src/slic3r/GUI/Plater.cpp
+index 28a85d1b77..bcb4abb681 100644
+--- a/src/slic3r/GUI/Plater.cpp
++++ b/src/slic3r/GUI/Plater.cpp
+@@ -263,6 +263,7 @@
+ #include "Widgets/RadioGroup.hpp"
+ #include "Widgets/CheckBox.hpp"
+ #include "Widgets/Button.hpp"
++#include "Widgets/ComboBox.hpp"
+ 
+ #include "GUI_ObjectTable.hpp"
+ #include "libslic3r/Thread.hpp"
+@@ -960,6 +961,18 @@ struct Sidebar::priv
+     wxStaticText*     m_text_mixed_warning{nullptr};
+     bool              m_mixed_filament_broken{false};
+ 
++    // Feed and Retract for a Creality CFS slot, shown once the printer has listed its slots.
++    wxPanel*                         m_panel_cfs{nullptr};
++    ::ComboBox*                      m_combo_cfs_slot{nullptr};
++    Button*                          m_btn_cfs_feed{nullptr};
++    Button*                          m_btn_cfs_retract{nullptr};
++    Label*                           m_label_cfs_status{nullptr};
++    std::vector<std::pair<int, int>> m_cfs_slots; // ams_id and slot_id of each entry of m_combo_cfs_slot
++
++    void update_cfs_panel();
++    void set_cfs_status(const wxString& status);
++    void send_cfs_feed(bool feed);
++
+     wxScrolledWindow* m_scrolledWindow_filament_content;
+     wxStaticLine* m_staticline2;
+     wxPanel* m_panel_project_title;
+@@ -2253,6 +2266,91 @@ bool Sidebar::priv::is_fila_switch_ready()
+     return fila_switch->IsInstalled() && fila_switch->IsReady();
+ }
+ 
++void Sidebar::priv::update_cfs_panel()
++{
++    PresetBundle& bundle    = *wxGetApp().preset_bundle;
++    const auto*   host_type = bundle.printers.get_edited_preset().config.option<ConfigOptionEnum<PrintHostType>>("host_type");
++
++    const int                 selection = m_combo_cfs_slot->GetSelection();
++    const std::pair<int, int> selected  = selection >= 0 && selection < int(m_cfs_slots.size()) ? m_cfs_slots[selection] : std::pair<int, int>{-1, -1};
++
++    m_cfs_slots.clear();
++    m_combo_cfs_slot->Clear();
++    if (host_type && host_type->value == htCrealityPrint) {
++        BitmapCache bitmap_cache;
++        const int   swatch = m_combo_cfs_slot->FromDIP(16);
++        for (const auto& [index, tray] : bundle.filament_ams_list) {
++            const int ams_id = std::stoi(tray.opt_string("ams_id", 0u));
++            if (devPrinterUtil::IsVirtualSlot(ams_id) || !tray.opt_bool("filament_exist", 0u))
++                continue;
++            const wxColour colour(from_u8(tray.opt_string("filament_colour", 0u)));
++            const wxBitmap bitmap = bitmap_cache.mksolid(swatch, swatch, colour.Red(), colour.Green(), colour.Blue(), wxALPHA_OPAQUE, false, 1, wxGetApp().dark_mode());
++            m_combo_cfs_slot->Append(from_u8(tray.opt_string("tray_name", 0u) + " - " + tray.opt_string("filament_type", 0u)), bitmap);
++            m_cfs_slots.emplace_back(ams_id, std::stoi(tray.opt_string("slot_id", 0u)));
++        }
++    }
++    if (!m_cfs_slots.empty()) {
++        const auto found = std::find(m_cfs_slots.begin(), m_cfs_slots.end(), selected);
++        m_combo_cfs_slot->SetSelection(found == m_cfs_slots.end() ? 0 : int(found - m_cfs_slots.begin()));
++    }
++
++    const bool show = !m_cfs_slots.empty();
++    if (m_panel_cfs->IsShown() != show) {
++        m_panel_cfs->Show(show);
++        m_filament_area_wrapper->Layout();
++        plater->sidebar().Layout();
++    }
++}
++
++void Sidebar::priv::set_cfs_status(const wxString& status)
++{
++    m_label_cfs_status->SetLabel(status);
++    m_label_cfs_status->Show(!status.empty());
++    m_panel_cfs->Layout();
++    m_filament_area_wrapper->Layout();
++    plater->sidebar().Layout();
++}
++
++void Sidebar::priv::send_cfs_feed(bool feed)
++{
++    const int selection = m_combo_cfs_slot->GetSelection();
++    if (selection < 0 || selection >= int(m_cfs_slots.size()))
++        return;
++
++    if (MachineObject* obj = wxGetApp().getDeviceManager()->get_selected_machine(); obj && obj->is_in_printing()) {
++        set_cfs_status(_L("Not available during a print."));
++        return;
++    }
++
++    std::shared_ptr<PrintHost> host(PrintHost::get_print_host(&wxGetApp().preset_bundle->printers.get_edited_preset().config));
++    auto*                      creality = dynamic_cast<CrealityPrint*>(host.get());
++    if (creality == nullptr)
++        return;
++
++    // The agent numbers the boxes it accepts from 0, and boxsInfo keeps 0 for the spool holder.
++    const int box_id      = m_cfs_slots[selection].first + 1;
++    const int material_id = m_cfs_slots[selection].second;
++
++    m_btn_cfs_feed->Enable(false);
++    m_btn_cfs_retract->Enable(false);
++    set_cfs_status(wxEmptyString);
++
++    auto delivered = std::make_shared<bool>(false);
++    queue_job(
++        plater->get_ui_job_worker(),
++        [host, creality, box_id, material_id, feed, delivered](Job::Ctl&) { *delivered = creality->feed_filament(box_id, material_id, feed); },
++        [this, feed, delivered](bool, std::exception_ptr&) {
++            m_btn_cfs_feed->Enable(true);
++            m_btn_cfs_retract->Enable(true);
++            if (!*delivered)
++                set_cfs_status(_L("Failed to reach the printer."));
++            else if (feed)
++                set_cfs_status(_L("Feed sent. The printer homes and heats the nozzle first, so this can take a few minutes."));
++            else
++                set_cfs_status(_L("Retract sent."));
++        });
++}
++
+ void Sidebar::priv::show_fila_switch_msg(bool ready)
+ {
+     wxString msg = ready ? _L("Filament switcher detected. All AMS filaments are now available for both extruders. "
+@@ -3547,6 +3645,41 @@ Sidebar::Sidebar(Plater *parent)
+     }
+     // ---- End mixed-color filament section ----
+ 
++    p->m_panel_cfs = new wxPanel(p->m_filament_area_wrapper, wxID_ANY);
++    p->m_panel_cfs->SetBackgroundColour(StateColor::darkModeColorFor(*wxWHITE));
++    {
++        auto* cfs_sizer = new wxBoxSizer(wxVERTICAL);
++
++        auto* cfs_title = new StaticLine(p->m_panel_cfs, false, _L("CFS filament control"));
++        cfs_title->SetFont(::Label::Head_14);
++        cfs_title->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636")));
++        cfs_sizer->Add(cfs_title, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(SidebarProps::TitlebarMargin()));
++
++        auto* cfs_row = new wxBoxSizer(wxHORIZONTAL);
++        p->m_combo_cfs_slot = new ::ComboBox(p->m_panel_cfs, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, nullptr, wxCB_READONLY);
++        // TRN Sends filament from the selected CFS slot to the nozzle
++        p->m_btn_cfs_feed = new Button(p->m_panel_cfs, _L_CONTEXT("Feed", "CFS slot"));
++        // TRN Cuts the filament and pulls it back into the selected CFS slot
++        p->m_btn_cfs_retract = new Button(p->m_panel_cfs, _L_CONTEXT("Retract", "CFS slot"));
++        for (Button* button : {p->m_btn_cfs_feed, p->m_btn_cfs_retract})
++            button->SetStyle(ButtonStyle::Regular, ButtonType::Window);
++        p->m_btn_cfs_feed->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { p->send_cfs_feed(true); });
++        p->m_btn_cfs_retract->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { p->send_cfs_feed(false); });
++        cfs_row->Add(p->m_combo_cfs_slot, 1, wxALIGN_CENTER_VERTICAL);
++        cfs_row->Add(p->m_btn_cfs_feed, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(6));
++        cfs_row->Add(p->m_btn_cfs_retract, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(6));
++        cfs_sizer->Add(cfs_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(SidebarProps::ContentMargin()));
++
++        p->m_label_cfs_status = new Label(p->m_panel_cfs, ::Label::Body_12, wxEmptyString, LB_AUTO_WRAP);
++        p->m_label_cfs_status->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#6B6B6B")));
++        p->m_label_cfs_status->Hide();
++        cfs_sizer->Add(p->m_label_cfs_status, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(SidebarProps::ContentMargin()));
++
++        p->m_panel_cfs->SetSizer(cfs_sizer);
++    }
++    wrapper_sizer->Add(p->m_panel_cfs, 0, wxEXPAND | wxTOP | wxBOTTOM, FromDIP(8));
++    p->m_panel_cfs->Hide();
++
+     p->m_filament_area_wrapper->SetSizer(wrapper_sizer);
+     p->m_filament_area_wrapper->Layout();
+     scrolled_sizer->Add(p->m_filament_area_wrapper, 0, wxEXPAND | wxTOP | wxBOTTOM, FromDIP(SidebarProps::ContentMarginV())); // ORCA use vertical margin on parent otherwise it shows scrollbar even on 1 filament
+@@ -3992,6 +4125,7 @@ void Sidebar::update_presets(Preset::Type preset_type)
+     {
+         update_all_preset_comboboxes();
+         p->show_preset_comboboxes();
++        p->update_cfs_panel();
+ 
+         /* update bed shape */
+         Tab* printer_tab = wxGetApp().get_tab(Preset::TYPE_PRINTER);
+@@ -5547,6 +5681,9 @@ void Sidebar::msw_rescale()
+     p->m_purge_mode_btn->Rescale();
+     p->m_flushing_volume_btn->Rescale();
+     set_flushing_volume_warning(is_flush_config_modified()); // ORCA reapply appearance
++    p->m_combo_cfs_slot->Rescale();
++    p->m_btn_cfs_feed->Rescale();
++    p->m_btn_cfs_retract->Rescale();
+ 
+     //BBS
+     p->left_extruder->Rescale();
+@@ -5633,6 +5770,9 @@ void Sidebar::sys_color_changed()
+     p->m_purge_mode_btn->Rescale();
+     p->m_flushing_volume_btn->Rescale();
+     set_flushing_volume_warning(is_flush_config_modified()); // ORCA reapply appearance
++    p->m_combo_cfs_slot->Rescale();
++    p->m_btn_cfs_feed->Rescale();
++    p->m_btn_cfs_retract->Rescale();
+ 
+     // BBS
+ #if 0
+@@ -6290,6 +6430,7 @@ void Sidebar::load_ams_list(MachineObject* obj)
+         return;
+     }
+     wxGetApp().preset_bundle->filament_ams_list = filament_ams_list;
++    p->update_cfs_panel();
+ 
+     for (auto c : p->combos_filament){
+         c->set_sync_badge(false);
+diff --git a/src/slic3r/Utils/CrealityPrint.cpp b/src/slic3r/Utils/CrealityPrint.cpp
+index 11e209e96d..66889e9cc3 100644
+--- a/src/slic3r/Utils/CrealityPrint.cpp
++++ b/src/slic3r/Utils/CrealityPrint.cpp
+@@ -384,6 +384,25 @@ std::string CrealityPrint::query_boxes_info() const
+     }
+ }
+ 
++bool CrealityPrint::feed_filament(int box_id, int material_id, bool feed) const
++{
++    try {
++        net::io_context ioc;
++        websocket::stream<beast::tcp_stream> ws{ioc};
++        ws_connect(ioc, ws, m_host, ws_settings.port, ws_settings.connect);
++        beast::get_lowest_layer(ws).expires_after(ws_settings.reply);
++
++        ws_send(ioc, ws, json{{"method", "set"},
++                              {"params", {{"feedInOrOut", {{"boxId", box_id}, {"materialId", material_id}, {"isFeed", feed ? 1 : 0}}}}}});
++
++        ws_close(ioc, ws, ws_settings.close);
++        return true;
++    } catch (std::exception const& e) {
++        BOOST_LOG_TRIVIAL(error) << "CrealityPrint: Error feeding filament: " << e.what();
++        return false;
++    }
++}
++
+ std::vector<std::string> CrealityPrint::start_print_commands(bool                                      multi_color,
+                                                              const std::string&                        gcode_path,
+                                                              const std::map<std::string, std::string>& extended_info)
+diff --git a/src/slic3r/Utils/CrealityPrint.hpp b/src/slic3r/Utils/CrealityPrint.hpp
+index 213ecab74b..d1693b350c 100644
+--- a/src/slic3r/Utils/CrealityPrint.hpp
++++ b/src/slic3r/Utils/CrealityPrint.hpp
+@@ -40,6 +40,10 @@ public:
+     static bool model_supports_multi_color(const std::string& model);
+     static std::string model_display_name(const std::string& model);
+     std::string query_boxes_info() const;
++    // Asks the CFS to feed filament from a slot to the nozzle, or to cut it and pull it back. The
++    // printer homes and heats by itself, so this returns once the command is delivered, long
++    // before the filament has moved. box_id counts as boxsInfo does: the first CFS is 1.
++    bool feed_filament(int box_id, int material_id, bool feed) const;
+     std::string model_name() const;
+     // The WebSocket commands that start gcode_path, built from the send dialog's
+     // extended_info (enableSelfTest and the colorMatch_<n> slot mapping).
+diff --git a/tests/slic3rutils/test_creality_print.cpp b/tests/slic3rutils/test_creality_print.cpp
+index ad234b7306..faa11220e2 100644
+--- a/tests/slic3rutils/test_creality_print.cpp
++++ b/tests/slic3rutils/test_creality_print.cpp
+@@ -286,6 +286,40 @@ TEST_CASE("Querying the CFS slots acknowledges heartbeats in text frames", "[Cre
+     CHECK(messages[1].payload == "ok");
+ }
+ 
++TEST_CASE("Feeding a CFS slot sends the box, the slot and the direction in a text frame", "[CrealityPrint]")
++{
++    const bool feed = GENERATE(true, false);
++    CAPTURE(feed);
++
++    FakeCrealityPrinter printer(Behavior::Answers, "K1C");
++    const auto host = make_host(printer, 5s);
++
++    CHECK(host->feed_filament(1, 2, feed));
++    const std::vector<Message> messages = printer.messages();
++    REQUIRE(messages.size() == 1);
++    CHECK(messages[0].text);
++    const nlohmann::json expected = {{"method", "set"},
++                                     {"params", {{"feedInOrOut", {{"boxId", 1}, {"materialId", 2}, {"isFeed", feed ? 1 : 0}}}}}};
++    CHECK(nlohmann::json::parse(messages[0].payload) == expected);
++}
++
++TEST_CASE("Feeding a CFS slot gives a silent printer no more than its deadlines", "[CrealityPrint]")
++{
++    // Without a handshake the command is never sent. A printer that takes it and then ignores the close still got it.
++    const auto [behavior, sent] = GENERATE(table<Behavior, bool>({
++        {Behavior::SilentBeforeHandshake, false},
++        {Behavior::Silent, true},
++    }));
++    CAPTURE(static_cast<int>(behavior));
++
++    FakeCrealityPrinter printer(behavior, "K1C");
++    const auto host = make_host(printer, 200ms);
++    bool result     = !sent;
++
++    CHECK(finishes_within(printer, 2s, [&] { result = host->feed_filament(1, 0, true); }));
++    CHECK(result == sent);
++}
++
+ TEST_CASE("Starting a print gives a silent printer no more than its deadlines", "[CrealityPrint]")
+ {
+     // F008 is a multi-color model and F001 a plain one. Without a handshake the start command is never sent, so the upload fails.
