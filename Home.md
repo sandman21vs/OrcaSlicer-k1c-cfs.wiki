@@ -97,7 +97,7 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Uma impressão pelo botão Sen
 | Windows | Servidor 1 | `~/orca-builder/windows/build.sh [branch]` |
 | macOS | MacBook ou GitHub Actions | Push em `release/*` compila todas as plataformas |
 
-**macOS na v0.4:** o GitHub não entregou máquina para o Intel (`not acquired by Runner`), o que pulou o instalador universal e os testes de macOS. O app ARM saiu do artefato `OrcaSlicer_Mac_bundle_arm64_<commit>`, e o DMG foi montado no Mac com `scripts/create_dmg.sh`. Esse app roda desde o macOS 11, enquanto um build local depende do alvo das dependências locais (12.0). Para tentar o Intel de novo: `gh run rerun 41341326984 --failed`.
+**macOS na v0.4:** o GitHub não entregou máquina para o Intel (`not acquired by Runner`), o que pulou o instalador universal e os testes de macOS. O app ARM saiu do artefato `OrcaSlicer_Mac_bundle_arm64_<commit>`, assinado ad hoc e colocado no DMG com `scripts/create_dmg.sh`. Esse artefato vem sem assinatura válida da bundle, então é preciso assinar cada Mach-O com `codesign --force --sign -`, depois o app, e conferir com `codesign --verify --deep --strict`. Sem isso, o macOS diz que o app baixado está "danificado", e um teste rodando o binário pelo terminal não mostra o problema. Esse app roda desde o macOS 11, enquanto um build local depende do alvo das dependências locais (12.0). Para tentar o Intel de novo: `gh run rerun 41341326984 --failed`.
 
 Servidor 1: Ryzen 8845HS, 8 núcleos e 16 threads, 32 GB. Resultados em `out/`, progresso em `status`.
 
