@@ -22,7 +22,7 @@ Commits da `release/k1c-cfs`, do menor para o maior. Espere os PRs abertos serem
 | Câmera no Device | `6957412e51` | Inclui refresh genérico de Moonraker |
 | Storage no Device | `c2e9410551`, `398dc2c4a2`, `340d716ea9` | O maior; o crash do `Tabbook` só aparece com esse painel |
 | Seleção de cores na janela da Bambu | `c86729264b` | Na branch da v0.4 |
-| Auto Refill | `43ba5c917b` | Na branch da v0.4; testar antes a troca ao acabar a bobina |
+| Auto Refill | `43ba5c917b` | Na branch da v0.4; troca real testada na K1C |
 
 Cada PR parte de um `main` novo. Use `git cherry-pick` do commit e resolva o que mudou. O `CONTRIBUTING.md` tem regras para PRs feitos com IA: leia antes.
 
@@ -38,7 +38,11 @@ Branch [`feat/cfs-color-map-auto-refill`](https://github.com/sandman21vs/OrcaSli
 
 **Seleção de cores na janela da Bambu** (`c86729264b`). Funciona: com "Use printer agents" ligado, o mapa agora chega à impressora por `colorMatch` e `multiColorPrint`. Uma impressão real com o filamento 1 no A3 e o filamento 2 no A1 usou A3, A1 e A3. Se o mapa aponta para um slot que a CFS não informa mais, a impressão falha em vez de sair na cor errada. Sem mapa para a CFS, ou com o suporte externo, o início continua por `SDCARD_PRINT_FILE`. Não testado em K2.
 
-**Auto Refill** (`43ba5c917b`). O app mostra o estado e os grupos, e liga e desliga pela porta 9999 com `{"method":"set","params":{"boxConfig":{"autoRefill":0}}}`. O firmware mantém os outros campos. Testado na K1C. Falta o principal: a troca ao acabar uma bobina, com dois carretéis de RFID idêntico e pouco filamento. Sem bobinas iguais, a janela não mostra grupos. Fica só na família K1.
+**Auto Refill** (`43ba5c917b`). O app mostra o estado e os grupos, e liga e desliga pela porta 9999 com `{"method":"set","params":{"boxConfig":{"autoRefill":0}}}`. O firmware mantém os outros campos. Fica só na família K1.
+
+Troca real testada em 2026-11-01, com dois carretéis de RFID idêntico e o filamento do A1 cortado perto da bobina. A CFS marcou `filament_useup` na hora e a impressão seguiu com a sobra do tubo por cerca de 10 minutos. Ao chegar ao sensor do cabeçote, a impressora pausou, o firmware registrou `material_auto_refill: BOX_MODIFY_TN T1A -> T1B`, carregou o A2 e retomou sozinho em cerca de 2 min 20 s. Esse teste foi iniciado pelos mesmos comandos do app, direto na porta 9999, porque a janela de envio estava bloqueada para a automação.
+
+Falta conferir se a janela "Auto Refill" mostra o grupo de A1 e A2: ela apareceu em branco na captura, com a janela fora da área de trabalho atual. Um `key843` "rfid is error, get rfid: busy" fica guardado e pausa o início da impressão seguinte; `BOX_INFO_REFRESH` no slot resolveu.
 
 ## Ideias menores
 
