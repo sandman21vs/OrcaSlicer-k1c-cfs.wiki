@@ -73,6 +73,24 @@ A janela "Auto Refill" mostra o grupo de A1 e A2. Uma impressão pelo botão Sen
 
 **Troca entre cores de PLA.** Fora por enquanto, por decisão do projeto. O firmware agrupa por código de material e cor. Os caminhos são a mesma cor nas tags ou um macro na impressora com `BOX_MODIFY_TN`, que ainda precisa de teste manual.
 
+## Sem Moonraker
+
+Testado em 2026-11-02 com a porta 7125 bloqueada no servidor 1, na K1C rootada. A impressora não foi alterada, então isso não prova o comportamento de um firmware de fábrica.
+
+| Função | Agentes, sem Moonraker | Modo antigo, sem Moonraker |
+|---|---|---|
+| Conectar | Falha, com "Failed to connect to the printer" | Test conecta |
+| Achar na rede | Lista do Device não testada | Browse acha `K1C-5E67` |
+| Sincronizar filamentos | Não testado | Funciona pela porta 9999, inclui o A4 |
+| Enviar | Send desativado em "Synchronizing device information..." | Upload chegou à impressora, com mapa de slots |
+| Câmera, temperatura, controles e arquivos | Não | Na página web da Creality, na aba Device |
+
+"Upload and Print" não foi testado, para não aquecer a impressora sem ninguém por perto. Sem o Moonraker, a CFS completa, Load, Unload, Auto Refill, umidade e níveis não aparecem no app.
+
+Por isso, os agentes continuam desligados por padrão, como no Orca oficial, onde nenhuma marca fora a Bambu vem com a opção ligada. Uma regra que os ligava sozinha na linha K1 foi testada e descartada, porque deixaria sem imprimir quem não tem Moonraker. Uma alternativa seria ligar só quando o Moonraker responder.
+
+Para um teste real em modo estoque, o servidor precisa de SSH na impressora: rode `ssh-copy-id root@192.168.100.13` e digite a senha.
+
 ## Ideias menores
 
 - Texto dos avisos da tela: hoje o app só mostra o número.
